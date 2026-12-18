@@ -60,8 +60,12 @@ A documentação completa dos campos por tipo está no comentário no topo do `i
 
 ## Funcionalidades
 
-- **Hoje**: KPIs com cores (verde/amarelo/vermelho), alertas ativos, 2 botões gigantes (mamada / fralda),
-  suplemento sugerido em ml/refeição, timeline dos últimos registos.
+- **Hoje** (por ordem): sono primeiro (botão grande "🌙 Adormeceu agora" / "☀️ Acordou", sonecas de hoje,
+  noite passada, próxima janela), depois **creche** ("🏫 Entrou agora" / "🏠 Saiu agora", horas do dia),
+  e por fim mamadas, fraldas, remédios, suplemento e últimos registos.
+- **Creche**: registos de entrada/saída com notas; entram no relatório para a consultora e no detalhe do dia.
+- **Notas por voz**: "🎤 Ditar" (reconhecimento de voz do browser, pt-BR) e "✨ Arrumar texto", que tira vícios
+  de fala ("é…", "né", "aí", "tipo"), repetições e formas faladas ("tava", "pra") — corre no telemóvel, sem internet.
 - **Sono** (análise): médias vs metas da consultora (despertares/noite, maior bloco, deitar, acordar,
   sono diurno, sonecas, janelas), linha do tempo diária (sonecas, noite com despertares, mamadas),
   padrões descritivos ("nas noites com X, Y despertares"), gráfico de despertares por hora, detalhe dia a dia,

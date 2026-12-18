@@ -165,7 +165,17 @@ tailwind.config = {
       </button>
     </template>
 
+    <!-- ===== SONO (foco principal) ===== -->
+    <div class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 px-1 mb-2">😴 Sono</div>
     <!-- Sono em curso -->
+    <template x-if="!activeSleep">
+      <button class="w-full mb-3 py-5 rounded-3xl bg-indigo-200 hover:bg-indigo-300 dark:bg-indigo-500/50 text-indigo-950 dark:text-indigo-50 shadow-md btn-tap flex items-center justify-center gap-3"
+              @click="startSleepNow()">
+        <span class="text-4xl leading-none">🌙</span>
+        <span class="text-left"><span class="block font-semibold text-lg">Adormeceu agora</span>
+          <span class="block text-xs opacity-80">abre o registo com a hora já posta (local, mamada, notas)</span></span>
+      </button>
+    </template>
     <template x-if="activeSleep">
       <button class="w-full mb-4 p-3 rounded-2xl bg-indigo-100 dark:bg-indigo-500/20 border border-indigo-300/60 dark:border-indigo-400/40 flex items-center gap-3 btn-tap text-left"
               @click="wakeUpNow(activeSleep)">
@@ -178,23 +188,90 @@ tailwind.config = {
       </button>
     </template>
 
-    <!-- Alertas ativos -->
-    <template x-if="alerts.length">
-      <div class="mb-4 space-y-2">
-        <template x-for="a in alerts" :key="a.id">
-          <div class="p-3 rounded-2xl border flex items-start gap-3"
-               :class="a.tone==='warn'  ? 'bg-amber-100 dark:bg-amber-400/15 border-amber-300 dark:border-amber-500/40 text-amber-800 dark:text-amber-200'
-                     : a.tone==='alert' ? 'bg-rose-100  dark:bg-rose-400/20  border-rose-300  dark:border-rose-500/40  text-rose-400   dark:text-rose-200'
-                     :                    'bg-mint-100  dark:bg-mint-500/20  border-mint-300  dark:border-mint-500/40  text-mint-500   dark:text-mint-200'">
-            <div class="text-xl leading-none pt-0.5" x-text="a.icon"></div>
-            <div class="flex-1 text-sm">
-              <div class="font-semibold" x-text="a.title"></div>
-              <div class="opacity-90" x-text="a.detail"></div>
+    <div class="p-3 rounded-2xl bg-white dark:bg-night-1 border border-mint-200/60 dark:border-night-2 mb-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Sonecas hoje 😴</div>
+          <div class="mt-1 text-2xl font-semibold num-input" x-text="fmtDuration(Math.round(sleepTotals.napsMin))"></div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 num-input"
+               x-text="sleepTotals.napCount ? `${sleepTotals.napCount} soneca${sleepTotals.napCount===1?'':'s'} · maior: ${fmtDuration(Math.round(sleepTotals.napLongest))}` : 'nenhuma soneca ainda'"></div>
+        </div>
+        <button class="btn-tap px-3 py-2 rounded-xl bg-indigo-100 dark:bg-indigo-500/30 text-indigo-800 dark:text-indigo-100 text-sm font-medium"
+                @click="openSheet('sleep')">＋ Sono manual</button>
+      </div>
+      <!-- Totais da noite: a de ontem (já terminada) e a de hoje, se já começou -->
+      <div class="mt-2 pt-2 border-t border-mint-200/60 dark:border-night-2 grid grid-cols-2 gap-2 text-xs num-input">
+        <div>
+          <div class="text-slate-500 dark:text-slate-400">🌙 Noite passada</div>
+          <div class="text-base font-semibold" x-text="sleepTotals.lastNight ? fmtDuration(Math.round(sleepTotals.lastNight.sleepMin)) + ' a dormir' : '—'"></div>
+          <div class="text-slate-500 dark:text-slate-400" x-show="sleepTotals.lastNight"
+               x-text="sleepTotals.lastNight ? `${fmtTime(sleepTotals.lastNight.bed)} → ${sleepTotals.lastNight.ongoing ? 'a dormir' : fmtTime(sleepTotals.lastNight.wake)} · ${sleepTotals.lastNight.wakings.length} despertar${sleepTotals.lastNight.wakings.length===1?'':'es'}` : ''"></div>
+        </div>
+        <div x-show="sleepTotals.tonight">
+          <div class="text-slate-500 dark:text-slate-400">🌙 Esta noite</div>
+          <div class="text-base font-semibold" x-text="sleepTotals.tonight ? fmtDuration(Math.round(sleepTotals.tonight.sleepMin)) + (sleepTotals.tonight.ongoing ? ' até agora' : ' a dormir') : ''"></div>
+          <div class="text-slate-500 dark:text-slate-400"
+               x-text="sleepTotals.tonight ? `desde ${fmtTime(sleepTotals.tonight.bed)} · ${sleepTotals.tonight.wakings.length} despertar${sleepTotals.tonight.wakings.length===1?'':'es'}` : ''"></div>
+        </div>
+        <div x-show="!sleepTotals.tonight">
+          <div class="text-slate-500 dark:text-slate-400">Total 24h (sonecas + noite passada)</div>
+          <div class="text-base font-semibold" x-text="fmtDuration(Math.round(sleepTotals.napsMin + (sleepTotals.lastNight ? sleepTotals.lastNight.sleepMin : 0)))"></div>
+        </div>
+      </div>
+      <template x-if="nextSleep">
+        <div class="mt-2 pt-2 border-t border-mint-200/60 dark:border-night-2 text-xs num-input"
+             :class="nextSleep.over ? 'text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-300'">
+          <span x-show="nextSleep.kind!=='night'" x-text="`⏳ Acordado há ${fmtDuration(Math.round(nextSleep.awakeMin))}${nextSleep.over ? ' — janela ultrapassada' : ''}. `"></span><span x-text="nextSleep.text"></span>
+          <button class="ml-1 underline text-indigo-700 dark:text-indigo-200" @click="tab='sleep'">ver análise</button>
+        </div>
+      </template>
+    </div>
+
+    <!-- ===== CRECHE ===== -->
+    <div class="p-3 rounded-2xl bg-white dark:bg-night-1 border border-mint-200/60 dark:border-night-2 mb-6">
+      <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">🏫 Creche</div>
+          <template x-if="activeDaycare">
+            <div>
+              <div class="mt-1 text-lg font-semibold num-input" x-text="`Na creche desde ${fmtTime(activeDaycare.data.start)}`"></div>
+              <div class="text-xs text-slate-500 dark:text-slate-400 num-input" x-text="`há ${fmtDuration(daycareMin(activeDaycare))}`"></div>
             </div>
-          </div>
+          </template>
+          <template x-if="!activeDaycare">
+            <div class="mt-1 text-sm num-input"
+                 x-text="daycareToday.length ? 'Hoje: ' + daycareToday.map(c => `${fmtTime(c.data.start)}–${fmtTime(c.data.end)} (${fmtDuration(daycareMin(c))})`).join(' · ') : 'Hoje ainda não foi'"></div>
+          </template>
+        </div>
+        <template x-if="activeDaycare">
+          <button class="btn-tap shrink-0 px-4 py-3 rounded-xl bg-mint-300 dark:bg-mint-500 text-slate-900 dark:text-slate-950 text-sm font-semibold" @click="leaveDaycareNow(activeDaycare)">🏠 Saiu agora</button>
+        </template>
+        <template x-if="!activeDaycare">
+          <button class="btn-tap shrink-0 px-4 py-3 rounded-xl bg-mint-200 dark:bg-mint-500/40 text-sm font-semibold" @click="startDaycareNow()">🏫 Entrou agora</button>
         </template>
       </div>
-    </template>
+      <div class="mt-2 pt-2 border-t border-mint-200/60 dark:border-night-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+        <button class="underline text-mint-500 dark:text-mint-200" x-show="activeDaycare" @click="editRecord(activeDaycare)">acertar horas / notas</button>
+        <template x-for="c in daycareToday.filter(c => c.data.end)" :key="'dc'+c.id">
+          <button class="underline text-mint-500 dark:text-mint-200" @click="editRecord(c)" x-text="`notas ${fmtTime(c.data.start)}`"></button>
+        </template>
+        <button class="underline text-slate-500 dark:text-slate-400" @click="openSheet('daycare')">＋ registo manual</button>
+      </div>
+    </div>
+
+    <!-- ===== MAMADAS, FRALDAS E REMÉDIOS ===== -->
+    <div class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 px-1 mb-2">🤱 Mamadas, fraldas e remédios</div>
+    <!-- 2 botões gigantes -->
+    <div class="grid grid-cols-2 gap-3 mb-3">
+      <button class="btn-tap py-4 rounded-2xl bg-mint-300 hover:bg-mint-400 dark:bg-mint-500 text-slate-900 dark:text-slate-950 shadow-md" @click="openSheet('feeding')">
+        <div class="text-3xl leading-none">🤱</div>
+        <div class="mt-1 font-semibold">Nova mamada</div>
+      </button>
+      <button class="btn-tap py-4 rounded-2xl bg-rose-200 hover:bg-rose-300 dark:bg-rose-400/60 text-slate-900 dark:text-rose-50 shadow-md" @click="openSheet('diaper')">
+        <div class="text-3xl leading-none">💧</div>
+        <div class="mt-1 font-semibold">Nova fralda</div>
+      </button>
+    </div>
 
     <!-- KPIs -->
     <div class="grid grid-cols-2 gap-3 mb-4">
@@ -228,67 +305,25 @@ tailwind.config = {
         <div class="mt-1 text-3xl font-semibold num-input" x-text="lastFeedingBig"></div>
         <div class="text-xs text-slate-500 dark:text-slate-400 mt-1" x-text="nextFeedingHint"></div>
       </div>
-      <div class="p-3 rounded-2xl bg-white dark:bg-night-1 border border-mint-200/60 dark:border-night-2 col-span-2">
-        <div class="flex items-center justify-between">
-          <div>
-            <div class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Sonecas hoje 😴</div>
-            <div class="mt-1 text-2xl font-semibold num-input" x-text="fmtDuration(Math.round(sleepTotals.napsMin))"></div>
-            <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 num-input"
-                 x-text="sleepTotals.napCount ? `${sleepTotals.napCount} soneca${sleepTotals.napCount===1?'':'s'} · maior: ${fmtDuration(Math.round(sleepTotals.napLongest))}` : 'nenhuma soneca ainda'"></div>
-          </div>
-          <button class="btn-tap px-3 py-2 rounded-xl bg-indigo-100 dark:bg-indigo-500/30 text-indigo-800 dark:text-indigo-100 text-sm font-medium"
-                  @click="openSheet('sleep')">＋ Sono</button>
-        </div>
-        <!-- Totais da noite: a de ontem (já terminada) e a de hoje, se já começou -->
-        <div class="mt-2 pt-2 border-t border-mint-200/60 dark:border-night-2 grid grid-cols-2 gap-2 text-xs num-input">
-          <div>
-            <div class="text-slate-500 dark:text-slate-400">🌙 Noite passada</div>
-            <div class="text-base font-semibold" x-text="sleepTotals.lastNight ? fmtDuration(Math.round(sleepTotals.lastNight.sleepMin)) + ' a dormir' : '—'"></div>
-            <div class="text-slate-500 dark:text-slate-400" x-show="sleepTotals.lastNight"
-                 x-text="sleepTotals.lastNight ? `${fmtTime(sleepTotals.lastNight.bed)} → ${sleepTotals.lastNight.ongoing ? 'a dormir' : fmtTime(sleepTotals.lastNight.wake)} · ${sleepTotals.lastNight.wakings.length} despertar${sleepTotals.lastNight.wakings.length===1?'':'es'}` : ''"></div>
-          </div>
-          <div x-show="sleepTotals.tonight">
-            <div class="text-slate-500 dark:text-slate-400">🌙 Esta noite</div>
-            <div class="text-base font-semibold" x-text="sleepTotals.tonight ? fmtDuration(Math.round(sleepTotals.tonight.sleepMin)) + (sleepTotals.tonight.ongoing ? ' até agora' : ' a dormir') : ''"></div>
-            <div class="text-slate-500 dark:text-slate-400"
-                 x-text="sleepTotals.tonight ? `desde ${fmtTime(sleepTotals.tonight.bed)} · ${sleepTotals.tonight.wakings.length} despertar${sleepTotals.tonight.wakings.length===1?'':'es'}` : ''"></div>
-          </div>
-          <div x-show="!sleepTotals.tonight">
-            <div class="text-slate-500 dark:text-slate-400">Total 24h (sonecas + noite passada)</div>
-            <div class="text-base font-semibold" x-text="fmtDuration(Math.round(sleepTotals.napsMin + (sleepTotals.lastNight ? sleepTotals.lastNight.sleepMin : 0)))"></div>
-          </div>
-        </div>
-        <template x-if="nextSleep">
-          <div class="mt-2 pt-2 border-t border-mint-200/60 dark:border-night-2 text-xs num-input"
-               :class="nextSleep.over ? 'text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-300'">
-            <span x-show="nextSleep.kind!=='night'" x-text="`⏳ Acordado há ${fmtDuration(Math.round(nextSleep.awakeMin))}${nextSleep.over ? ' — janela ultrapassada' : ''}. `"></span><span x-text="nextSleep.text"></span>
-            <button class="ml-1 underline text-indigo-700 dark:text-indigo-200" @click="tab='sleep'">ver análise</button>
+    </div>
+
+    <!-- Alertas ativos -->
+    <template x-if="alerts.length">
+      <div class="mb-4 space-y-2">
+        <template x-for="a in alerts" :key="a.id">
+          <div class="p-3 rounded-2xl border flex items-start gap-3"
+               :class="a.tone==='warn'  ? 'bg-amber-100 dark:bg-amber-400/15 border-amber-300 dark:border-amber-500/40 text-amber-800 dark:text-amber-200'
+                     : a.tone==='alert' ? 'bg-rose-100  dark:bg-rose-400/20  border-rose-300  dark:border-rose-500/40  text-rose-400   dark:text-rose-200'
+                     :                    'bg-mint-100  dark:bg-mint-500/20  border-mint-300  dark:border-mint-500/40  text-mint-500   dark:text-mint-200'">
+            <div class="text-xl leading-none pt-0.5" x-text="a.icon"></div>
+            <div class="flex-1 text-sm">
+              <div class="font-semibold" x-text="a.title"></div>
+              <div class="opacity-90" x-text="a.detail"></div>
+            </div>
           </div>
         </template>
       </div>
-    </div>
-
-    <!-- 2 botões gigantes -->
-    <div class="grid grid-cols-2 gap-3 mb-3">
-      <button class="btn-tap py-6 rounded-3xl bg-mint-300 hover:bg-mint-400 dark:bg-mint-500 text-slate-900 dark:text-slate-950 shadow-md" @click="openSheet('feeding')">
-        <div class="text-5xl leading-none">🤱</div>
-        <div class="mt-2 font-semibold text-lg">Nova mamada</div>
-      </button>
-      <button class="btn-tap py-6 rounded-3xl bg-rose-200 hover:bg-rose-300 dark:bg-rose-400/60 text-slate-900 dark:text-rose-50 shadow-md" @click="openSheet('diaper')">
-        <div class="text-5xl leading-none">💧</div>
-        <div class="mt-2 font-semibold text-lg">Nova fralda</div>
-      </button>
-    </div>
-
-    <!-- Assistente do choro -->
-    <button class="btn-tap w-full p-4 rounded-2xl bg-white dark:bg-night-1 border-2 border-amber-300 dark:border-amber-500/60 text-slate-900 dark:text-slate-100 mb-4 flex items-center gap-3 shadow-sm" @click="openSheet('cry')">
-      <div class="text-4xl leading-none">😢</div>
-      <div class="text-left flex-1">
-        <div class="font-semibold">Está a chorar?</div>
-        <div class="text-xs text-slate-500 dark:text-slate-400">Ajuda-me a perceber o motivo</div>
-      </div>
-      <div class="text-amber-500 dark:text-amber-300">›</div>
-    </button>
+    </template>
 
     <!-- Remédios hoje -->
     <div class="mb-4" x-show="medsScheduled.length || medsPrn.length">
@@ -328,6 +363,16 @@ tailwind.config = {
         </template>
       </div>
     </div>
+
+    <!-- Assistente do choro -->
+    <button class="btn-tap w-full p-4 rounded-2xl bg-white dark:bg-night-1 border-2 border-amber-300 dark:border-amber-500/60 text-slate-900 dark:text-slate-100 mb-4 flex items-center gap-3 shadow-sm" @click="openSheet('cry')">
+      <div class="text-4xl leading-none">😢</div>
+      <div class="text-left flex-1">
+        <div class="font-semibold">Está a chorar?</div>
+        <div class="text-xs text-slate-500 dark:text-slate-400">Ajuda-me a perceber o motivo</div>
+      </div>
+      <div class="text-amber-500 dark:text-amber-300">›</div>
+    </button>
 
     <!-- Suplemento sugerido -->
     <div class="p-4 rounded-2xl bg-mint-100 dark:bg-night-1 border border-mint-200/60 dark:border-night-2 mb-6" x-show="lastWeight || profile.birth_weight_g">
@@ -664,7 +709,7 @@ tailwind.config = {
               :data-active="histFilter==='auto'"
               :class="histFilter==='auto' ? '' : 'bg-white dark:bg-night-1 border border-mint-200/60 dark:border-night-2'"
               @click="histFilter='auto'">🤖 Auto</button>
-      <template x-for="t in ['feeding','sleep','diaper','weight','height','med','pumping','promil','colic','note']" :key="t">
+      <template x-for="t in ['sleep','daycare','feeding','diaper','weight','height','med','pumping','promil','colic','note']" :key="t">
         <button class="btn-tap px-3 py-1.5 rounded-full text-sm whitespace-nowrap segbtn"
                 :data-active="histFilter===t"
                 :class="histFilter===t ? '' : 'bg-white dark:bg-night-1 border border-mint-200/60 dark:border-night-2'"
@@ -1346,9 +1391,54 @@ tailwind.config = {
               <!-- Caixa de várias linhas que cresce com o texto (notas médias/longas ficam visíveis) -->
               <textarea rows="4" class="w-full p-3 rounded-xl bg-mint-50 dark:bg-night-2 border border-mint-200 dark:border-night-2 text-base leading-snug resize-y min-h-[6.5rem]"
                         x-model="form.notes" placeholder="acolhimento: voz, toque, colo do pai/mãe…"
-                        x-init="$nextTick(() => { $el.style.height = 'auto'; $el.style.height = Math.max($el.scrollHeight, 104) + 'px'; })"
-                        @input="$el.style.height = 'auto'; $el.style.height = Math.max($el.scrollHeight, 104) + 'px'"></textarea>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">As notas descrevem como ele adormeceu neste sono. À noite: no 1.º sono vão para "Dormiu as…"; nos seguintes, para o despertar que veio antes (acolhimento).</div>
+                        x-effect="form.notes; $nextTick(() => { $el.style.height = 'auto'; $el.style.height = Math.max($el.scrollHeight, 104) + 'px'; })"></textarea>
+              <!-- Ditado: fala → texto (arrumado automaticamente); "Arrumar" limpa vícios de fala de texto já escrito/ditado -->
+              <div class="grid grid-cols-2 gap-2 mt-2">
+                <button type="button" class="btn-tap py-2.5 rounded-xl text-sm font-medium"
+                        :class="dict.on ? 'bg-rose-200 dark:bg-rose-400/40 text-rose-900 dark:text-rose-50 animate-pulse' : 'bg-indigo-100 dark:bg-indigo-500/30 text-indigo-800 dark:text-indigo-100'"
+                        @click="startDictation('notes')" x-text="dict.on ? '⏹ Parar ditado' : '🎤 Ditar'"></button>
+                <button type="button" class="btn-tap py-2.5 rounded-xl bg-mint-100 dark:bg-night-2 text-sm font-medium" @click="cleanField('notes')">✨ Arrumar texto</button>
+              </div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">As notas descrevem como ele adormeceu neste sono. À noite: no 1.º sono vão para "Dormiu as…"; nos seguintes, para o despertar que veio antes (acolhimento). Se o 🎤 Ditar não funcionar, toca no campo e usa o microfone do teclado — depois "✨ Arrumar texto" tira os "é…", "né", "aí", "tipo"…</div>
+            </div>
+          </div>
+        </template>
+
+
+        <!-- CRECHE -->
+        <template x-if="sheet==='daycare'">
+          <div class="space-y-4">
+            <div class="grid grid-cols-2 gap-2">
+              <button class="btn-tap py-3 rounded-xl bg-mint-100 dark:bg-night-2 text-sm font-medium" @click="form.start = nowLocalISO(); form.end=''">🏫 Entrou agora</button>
+              <button class="btn-tap py-3 rounded-xl bg-mint-100 dark:bg-night-2 text-sm font-medium" @click="form.end = nowLocalISO()" :class="form.start && !form.end ? 'ring-2 ring-mint-300' : ''">🏠 Saiu agora</button>
+            </div>
+            <div>
+              <label class="block text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">Entrada</label>
+              <input type="datetime-local" class="w-full p-3 rounded-xl bg-mint-50 dark:bg-night-2 border border-mint-200 dark:border-night-2" x-model="form.start">
+            </div>
+            <div>
+              <label class="block text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">Saída <span class="text-slate-400">· vazio = ainda na creche</span></label>
+              <input type="datetime-local" class="w-full p-3 rounded-xl bg-mint-50 dark:bg-night-2 border border-mint-200 dark:border-night-2" x-model="form.end">
+            </div>
+            <template x-if="form.start && form.end">
+              <div class="text-center p-3 rounded-xl bg-mint-100 dark:bg-night-2">
+                <div class="text-xs text-slate-500 dark:text-slate-400">Tempo na creche</div>
+                <div class="text-2xl font-semibold num-input" x-text="sleepDurationPreview()"></div>
+              </div>
+            </template>
+            <div>
+              <label class="block text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">Notas</label>
+              <textarea rows="4" class="w-full p-3 rounded-xl bg-mint-50 dark:bg-night-2 border border-mint-200 dark:border-night-2 text-base leading-snug resize-y min-h-[6.5rem]"
+                        x-model="form.notes" placeholder="como foi: adaptação, choro, se dormiu, comeu…"
+                        x-effect="form.notes; $nextTick(() => { $el.style.height = 'auto'; $el.style.height = Math.max($el.scrollHeight, 104) + 'px'; })"></textarea>
+              <!-- Ditado: fala → texto (arrumado automaticamente); "Arrumar" limpa vícios de fala de texto já escrito/ditado -->
+              <div class="grid grid-cols-2 gap-2 mt-2">
+                <button type="button" class="btn-tap py-2.5 rounded-xl text-sm font-medium"
+                        :class="dict.on ? 'bg-rose-200 dark:bg-rose-400/40 text-rose-900 dark:text-rose-50 animate-pulse' : 'bg-indigo-100 dark:bg-indigo-500/30 text-indigo-800 dark:text-indigo-100'"
+                        @click="startDictation('notes')" x-text="dict.on ? '⏹ Parar ditado' : '🎤 Ditar'"></button>
+                <button type="button" class="btn-tap py-2.5 rounded-xl bg-mint-100 dark:bg-night-2 text-sm font-medium" @click="cleanField('notes')">✨ Arrumar texto</button>
+              </div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Vão para o relatório da consultora, por baixo da linha "Creche". Se o 🎤 Ditar não funcionar, toca no campo e usa o microfone do teclado — depois "✨ Arrumar texto" tira os "é…", "né", "aí", "tipo"…</div>
             </div>
           </div>
         </template>
@@ -1577,7 +1667,7 @@ tailwind.config = {
 <script>
 if ('serviceWorker' in navigator) {
   const swCode = `
-    const CACHE = 'bernardo-v34';
+    const CACHE = 'bernardo-v35';
     self.addEventListener('install', e => self.skipWaiting());
     self.addEventListener('activate', e => e.waitUntil((async () => {
       // Limpar caches antigos ao ativar nova versão
@@ -1629,7 +1719,7 @@ function uuid() {
     });
 }
 
-const APP_VERSION = 'v34';
+const APP_VERSION = 'v35';
 
 // Config Supabase (sync opcional). A chave publicável é segura para o browser;
 // a proteção vem do login + RLS. A tabela guarda só os dados deste projeto.
@@ -1696,13 +1786,55 @@ const SLEEP_GOALS_DEFAULT = {
   shortNapMin: 45                   // soneca abaixo disto = curta
 };
 
+// Arruma texto ditado: tira vícios de fala, repetições e formas faladas,
+// e acerta maiúsculas/pontuação — para parecer escrito e não falado.
+// Regras simples e conservadoras (corre no telemóvel, sem internet).
+// Nota: o \b das regex JS não conhece letras acentuadas, por isso as
+// fronteiras de palavra são feitas à mão com L (letras incl. acentos).
+function limparFala(texto) {
+  const L = 'A-Za-zÀ-ÖØ-öø-ÿ';
+  const B = `(^|[^${L}])`;          // antes da palavra (capturado e reposto)
+  const E = `(?=[^${L}]|$)`;        // depois da palavra
+  const rx = (words, flags) => new RegExp(`${B}(${words})${E}`, flags || 'gi');
+  let t = ' ' + String(texto || '').replace(/\s+/g, ' ').trim() + ' ';
+  if (!t.trim()) return '';
+  // 1) hesitações / sons de preenchimento
+  t = t.replace(rx('é+h*|ã+h*|hã+|hum+|hm+|ahn+|ah+|eh+|uh+|uhm+'), '$1');
+  // 2) muletas
+  t = t.replace(rx('tipo assim|tá ligado|sabe como é|quer dizer'), '$1');
+  t = t.replace(new RegExp(`${B}tipo\\s*,\\s*`, 'gi'), '$1');
+  t = t.replace(new RegExp(`\\s*,?\\s*${B}(né|sabe|entendeu|viu)\\s*\\?`, 'gi'), '$1');
+  t = t.replace(new RegExp(`\\s*,?${B}né${E}`, 'gi'), '$1');
+  // 3) conectores falados "aí"/"daí"/"e aí": no início da frase saem; a meio viram vírgula
+  t = t.replace(new RegExp(`(^\\s*|[.!?]\\s+)(e\\s+)?(então\\s+)?(aí|daí)\\s*,?\\s+`, 'gi'), '$1');
+  t = t.replace(new RegExp(`\\s+e\\s+(aí|daí)${E}`, 'gi'), ' e');
+  t = t.replace(new RegExp(`\\s*,?\\s+(aí|daí)\\s*,?\\s+(?=(eu|ele|ela|eles|elas|a gente|nós|o|a|os|as|depois|quando|já|ficou|voltou|começou|dormiu|acordou|mamou|chorou|parou)${E})`, 'gi'), ', ');
+  // 4) formas faladas → escritas
+  const map = [['tava', 'estava'], ['tavam', 'estavam'], ['tá', 'está'], ['tô', 'estou'],
+               ['pra', 'para'], ['pras', 'para as'], ['pro', 'para o'], ['pros', 'para os'], ['cê', 'você']];
+  for (const [a, b] of map) t = t.replace(rx(a), (m, p, w) => p + (w[0] !== w[0].toLowerCase() ? b[0].toUpperCase() + b.slice(1) : b));
+  t = t.replace(new RegExp(`${B}num(?=\\s+(é|foi|tem|tinha|quis|quer|dormiu|acordou|chorou|mamou|consegue|conseguiu|pegou|aceitou)${E})`, 'gi'), '$1não');
+  // 5) palavras repetidas seguidas ("ele ele", "e e")
+  t = t.replace(new RegExp(`${B}([${L}]+)((\\s+\\2)+)${E}`, 'gi'), (m, p, w) => p + w);
+  // 6) espaços e pontuação
+  t = t.replace(/\s+([,.;!?])/g, '$1').replace(/([,.;!?])(?=[^\s,.;!?\d])/g, '$1 ')
+       .replace(/,(\s*,)+/g, ',').replace(/([.!?])\s*,/g, '$1').replace(/,\s*([.!?])/g, '$1')
+       .replace(/\s+/g, ' ').trim().replace(/^[,.;\s]+/, '').replace(/,$/, '');
+  if (!t) return '';
+  // 7) maiúscula no início de cada frase e ponto final
+  t = t.replace(new RegExp(`(^|[.!?]\\s+)([a-zà-öø-ÿ])`, 'g'), (m, p, c) => p + c.toUpperCase());
+  if (!/[.!?]$/.test(t)) t += '.';
+  return t;
+}
+
 // Onde adormeceu (registo de sono → campo `place`). `txt` já inclui a preposição.
 const SLEEP_PLACES = [
   { v:'berco',   l:'🛏️ Berço',          txt:'no berço' },
   { v:'colo',    l:'🤗 Colo',           txt:'no colo' },
   { v:'carro',   l:'🚗 Bebê conforto',  txt:'no bebê conforto no carro' },
   { v:'carrinho',l:'🛒 Carrinho',       txt:'no carrinho' },
-  { v:'cama',    l:'🛌 Cama dos pais',  txt:'na cama dos pais' }
+  { v:'cama',    l:'🛌 Cama dos pais',  txt:'na cama dos pais' },
+  { v:'creche',  l:'🏫 Creche',         txt:'na creche' }
 ];
 const sleepPlaceTxt = v => (SLEEP_PLACES.find(p => p.v === v) || {}).txt || '';
 
@@ -2115,6 +2247,7 @@ function app() {
     sleepDayIdx: -1,     // dia selecionado no detalhe (índice em sa.rows; -1 = mais recente)
     sleepGoalsOpen: false,
     newVersion: '', _lastUpdCheck: 0,
+    dict: { on:false, field:'' }, _rec: null,
     _sleepT: null,
     chartRange: '14',
     rangeOptions: [
@@ -3005,8 +3138,8 @@ function app() {
         .reduce((s,r) => s + (Number(r.data.ml)||0), 0);
     },
 
-    icon(t) { return {feeding:'🤱',diaper:'💧',weight:'⚖️',height:'📏',pumping:'🍼',promil:'💊',colic:'😣',note:'✏️',sleep:'😴',med:'💊'}[t] || '•'; },
-    labelType(t) { return {feeding:'Mamada',diaper:'Fralda',weight:'Peso',height:'Altura',pumping:'Extração',promil:'Promil',colic:'Cólica',note:'Nota',sleep:'Sono',med:'Remédio'}[t] || t; },
+    icon(t) { return {feeding:'🤱',diaper:'💧',weight:'⚖️',height:'📏',pumping:'🍼',promil:'💊',colic:'😣',note:'✏️',sleep:'😴',med:'💊',daycare:'🏫'}[t] || '•'; },
+    labelType(t) { return {feeding:'Mamada',diaper:'Fralda',weight:'Peso',height:'Altura',pumping:'Extração',promil:'Promil',colic:'Cólica',note:'Nota',sleep:'Sono',med:'Remédio',daycare:'Creche'}[t] || t; },
     fmtTime(ts) { return new Date(ts).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'}); },
     fmtDate(ts) { return new Date(ts).toLocaleDateString('pt-PT',{day:'2-digit',month:'short'}); },
     dayLabel(d) {
@@ -3075,6 +3208,13 @@ function app() {
           const min = Math.max(0, Math.round((e-s)/60000));
           return `${this.fmtDuration(min)} · ${this.fmtTime(d.start)} → ${this.fmtTime(d.end)}${fedTxt}${d.autogen?' (auto)':''}`;
         }
+        case 'daycare': {
+          if (!d.start) return '—';
+          const nt = d.notes ? ' — ' + d.notes : '';
+          if (!d.end) return `Na creche desde ${this.fmtTime(d.start)}${nt}`;
+          const min = Math.max(0, Math.round((new Date(d.end) - new Date(d.start))/60000));
+          return `Creche ${this.fmtTime(d.start)} → ${this.fmtTime(d.end)} · ${this.fmtDuration(min)}${nt}`;
+        }
         default: return JSON.stringify(d);
       }
     },
@@ -3084,7 +3224,7 @@ function app() {
       this.editing = existing || null;
       this.sheetTitle = {
         feeding:'Mamada', diaper:'Fralda', weight:'Peso', height:'Altura', pumping:'Extração',
-        promil:'Promil', colic:'Cólica', note:'Nota', sleep:'Sono', med:'Remédio',
+        promil:'Promil', colic:'Cólica', note:'Nota', sleep:'Sono', med:'Remédio', daycare:'Creche',
         settings:'Definições', cry:'Motivo do choro', backfill:'Preencher dia padrão', medsconfig:'Gerir remédios', sync:'Sincronização'
       }[kind] || '';
       if (kind === 'cry') {
@@ -3102,7 +3242,7 @@ function app() {
         this.form = existing ? this.recordToForm(existing) : this.defaultForm(kind);
       }
     },
-    closeSheet() { this.sheet = null; this.editing = null; },
+    closeSheet() { this.stopDictation(); this.sheet = null; this.editing = null; },
     setWhen(choice) {
       this.form.whenChoice = choice;
       if (choice==='custom' && !this.form.timestamp) {
@@ -3121,6 +3261,7 @@ function app() {
         case 'colic':   return { ...base, severity:3, duration_min:10, helped:[], notes:'' };
         case 'note':    return { ...base, text:'' };
         case 'sleep':   return { ...base, start:'', end:'', place:'', fed_before:'', day_start:false, notes:'' };
+        case 'daycare': return { ...base, start:'', end:'', notes:'' };
         default:        return base;
       }
     },
@@ -3128,7 +3269,7 @@ function app() {
       const toLocal = ts => new Date(new Date(ts).getTime() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
       const localISO = toLocal(r.timestamp);
       const data = { ...r.data };
-      if (r.type === 'sleep') {
+      if (r.type === 'sleep' || r.type === 'daycare') {
         if (data.start) data.start = toLocal(data.start);
         if (data.end)   data.end   = toLocal(data.end);
       }
@@ -3159,8 +3300,8 @@ function app() {
         this.form.ml = (Number(this.form.ml_materno)||0) + (Number(this.form.ml_formula)||0);
       }
       // Sono usa start/end explícitos como timestamp do evento (usa start)
-      if (this.sheet==='sleep') {
-        if (!this.form.start) { alert('Define pelo menos o início do sono.'); return; }
+      if (this.sheet==='sleep' || this.sheet==='daycare') {
+        if (!this.form.start) { alert(this.sheet==='sleep' ? 'Define pelo menos o início do sono.' : 'Define pelo menos a hora de entrada na creche.'); return; }
         this.form.start = new Date(this.form.start).toISOString();
         if (this.form.end) this.form.end = new Date(this.form.end).toISOString();
         else this.form.end = null;
@@ -3170,7 +3311,7 @@ function app() {
         if (!this.form.cm) { alert('Indica a altura em cm (ex.: 61,3).'); return; }
       }
       const { whenChoice, timestamp, cmText, ...data } = this.form;
-      const ts = this.sheet==='sleep' ? this.form.start : this.computeTimestamp();
+      const ts = (this.sheet==='sleep' || this.sheet==='daycare') ? this.form.start : this.computeTimestamp();
       if (this.editing) {
         this.records = this.records.map(r => r.id===this.editing.id ? { ...r, timestamp:ts, data } : r);
         this.showToast(`✓ ${this.labelType(this.sheet)} atualizada`);
@@ -3264,6 +3405,74 @@ function app() {
       this.records = [...this.records, ...newRecs];
       this.showToast(`✓ ${newRecs.length} registos gerados`);
       this.closeSheet();
+    },
+    // ===== CRECHE =====
+    get activeDaycare() {
+      return this.records.filter(r => r.type==='daycare' && r.data.start && !r.data.end)
+        .sort((a,b) => new Date(b.data.start) - new Date(a.data.start))[0];
+    },
+    daycareOn(dayMs) {
+      const end = dayMs + 86400000;
+      return this.records.filter(r => r.type==='daycare' && r.data.start &&
+        new Date(r.data.start).getTime() >= dayMs && new Date(r.data.start).getTime() < end)
+        .sort((a,b) => new Date(a.data.start) - new Date(b.data.start));
+    },
+    get daycareToday() { return this.daycareOn(this.startOfToday()); },
+    daycareMin(r) {
+      const e = r.data.end ? new Date(r.data.end).getTime() : this._now;
+      return Math.max(0, Math.round((e - new Date(r.data.start).getTime())/60000));
+    },
+    startDaycareNow() {
+      const now = new Date().toISOString();
+      this.records = [...this.records, { id: uuid(), type:'daycare', timestamp: now, data: { start: now, end: null, notes:'' } }];
+      this.showToast(`🏫 Na creche desde ${this.fmtTime(now)}`);
+    },
+    leaveDaycareNow(r) {
+      const now = new Date().toISOString();
+      this.records = this.records.map(x => x.id === r.id ? { ...x, data: { ...x.data, end: now } } : x);
+      this.showToast(`🏠 Saiu da creche · ${this.fmtDuration(this.daycareMin({ data:{ start:r.data.start, end:now } }))}`);
+    },
+    // Abre a folha de sono já com "adormeceu agora" preenchido (local, mamada e notas a seguir)
+    startSleepNow() { this.openSheet('sleep'); this.form.start = this.nowLocalISO(); },
+    // ===== DITADO (voz → texto) =====
+    // Usa o reconhecimento de voz do browser quando existe. No iPhone, dentro do app
+    // instalado, pode não estar disponível: aí o 🎤 do teclado faz o mesmo.
+    startDictation(field) {
+      if (this.dict.on) { this.stopDictation(); return; }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { this.showToast('Toca no campo e usa o 🎤 do teclado para ditar'); return; }
+      let rec;
+      try { rec = new SR(); } catch (_) { this.showToast('Toca no campo e usa o 🎤 do teclado para ditar'); return; }
+      rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true;
+      const base = (this.form[field] || '').trim();
+      let finals = '';
+      rec.onresult = (e) => {
+        let interim = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const tx = e.results[i][0].transcript;
+          if (e.results[i].isFinal) finals += ' ' + tx; else interim += ' ' + tx;
+        }
+        this.form[field] = (base + ' ' + finals + interim).replace(/\s+/g, ' ').trim();
+      };
+      rec.onerror = (e) => {
+        this.dict.on = false;
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') this.showToast('Microfone indisponível aqui — usa o 🎤 do teclado');
+        else if (e.error !== 'no-speech' && e.error !== 'aborted') this.showToast('O ditado falhou (' + e.error + ')');
+      };
+      rec.onend = () => {
+        this.dict.on = false; this._rec = null;
+        if (finals.trim()) this.form[field] = ((base ? base + ' ' : '') + limparFala(finals)).trim();
+      };
+      try { rec.start(); this._rec = rec; this.dict = { on: true, field }; }
+      catch (_) { this.showToast('Toca no campo e usa o 🎤 do teclado para ditar'); }
+    },
+    stopDictation() { try { this._rec && this._rec.stop(); } catch (_) {} },
+    cleanField(field) {
+      const before = this.form[field] || '';
+      if (!before.trim()) { this.showToast('Ainda não há texto para arrumar'); return; }
+      const after = limparFala(before);
+      this.form[field] = after;
+      this.showToast(after === before ? 'O texto já estava arrumado' : '✨ Texto arrumado');
     },
     wakeUpNow(r) {
       const nowIso = new Date().toISOString();
@@ -3595,6 +3804,8 @@ function app() {
         ? { icon:'☀️', tone:'ok', text:`Iniciou o dia ${t(r.morningWake)} (marcado)`, action:{ label:'desmarcar', kind:'unmark', D:r.D } }
         : { icon:'☀️', tone:'', text:`Acordou ${t(r.morningWake)}` });
       else items.push({ icon:'❔', tone:'muted', text:'Hora de acordar não registada (falta o fim da noite anterior)' });
+      for (const c of this.daycareOn(r.D))
+        items.push({ icon:'🏫', tone:'', text:`Creche ${t(new Date(c.data.start).getTime())}–${c.data.end ? t(new Date(c.data.end).getTime()) : '…'} · ${D(this.daycareMin(c))}${c.data.notes ? ' · 📝 ' + c.data.notes : ''}` });
       for (const n of r.naps) {
         const w = byTo.get(n.s); if (w) items.push(winItem(w));
         items.push({ icon: n.late ? '🌇' : '😴', tone: (n.short || n.late) ? 'warn' : '',
@@ -3763,6 +3974,7 @@ function app() {
         if (!r.hasData) { L.push(`${this.dayLabel(r.D)} — sem registos`); continue; }
         const p = [];
         if (r.morningWake) p.push(`acordou ${t(r.morningWake)}`);
+        for (const c of this.daycareOn(r.D)) p.push(`creche ${t(new Date(c.data.start).getTime())}–${c.data.end ? t(new Date(c.data.end).getTime()) : '…'}`);
         if (r.naps.length) p.push('sonecas ' + r.naps.map(n => `${t(n.s)}–${n.ongoing ? '…' : t(n.e)} (${D(n.min)})`).join(', '));
         const N = r.night;
         if (N) {
@@ -3796,6 +4008,12 @@ function app() {
       L.push(`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')} - ${dias[d.getDay()]}`);
       L.push('');
       L.push(`Iniciou o dia: as ${r.morningWake ? H(r.morningWake) : '—'}`);
+      // Creche (entrada/saída do dia), com notas por baixo
+      for (const c of this.daycareOn(r.D)) {
+        L.push('');
+        L.push(`Creche: entrou ${H(new Date(c.data.start).getTime())}, ${c.data.end ? 'saiu ' + H(new Date(c.data.end).getTime()) + ' (' + SleepAnalysis.fmtDur(this.daycareMin(c)) + ')' : 'ainda na creche'}`);
+        if (c.data.notes) L.push(`Notas: ${c.data.notes}`);
+      }
       r.naps.forEach((n, i) => {
         L.push('');
         L.push(`Soneca ${i+1} dormiu: ${H(n.s)}`);
@@ -4007,7 +4225,7 @@ function app() {
     },
 
     get countByType() {
-      const o = { feeding:0, diaper:0, weight:0, height:0, pumping:0, promil:0, colic:0, note:0, sleep:0, med:0 };
+      const o = { feeding:0, diaper:0, weight:0, height:0, pumping:0, promil:0, colic:0, note:0, sleep:0, med:0, daycare:0 };
       for (const r of this.records) if (o[r.type] !== undefined) o[r.type]++;
       return o;
     },
